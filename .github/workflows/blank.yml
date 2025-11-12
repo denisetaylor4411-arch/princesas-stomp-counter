@@ -1,0 +1,352 @@
+{
+  "name": "princesas stomp counter",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "uuid": "^9.0.0"
+  },
+  "devDependencies": {
+    "vite": "^5.0.0",
+    "@vitejs/plugin-react": "^4.0.0"
+  }
+} 
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Stomp Counter</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
+
+import React from "react";
+import { createRoot } from "react-dom/client";
+import App from "./App";
+import "./style.css";
+
+createRoot(document.getElementById("root")).render(<App />);
+import React, { useState, useEffect } from "react";
+import ManageTeams from "./components/ManageTeams";
+import EditStats from "./components/EditStats";
+import Penalties from "./components/Penalties";
+import Overview from "./components/Overview";
+import History from "./components/History";
+
+const TABS = ["Manage Teams", "Edit Stats", "Penalties", "Overview", "History"];
+
+export default function App() {
+  const [tab, setTab] = useState("Manage Teams");
+  const [teams, setTeams] = useState(() => {
+    const raw = localStorage.getItem("stomp_teams");
+    return raw ? JSON.parse(raw) : [
+      { id: "team-1", name: "Team A", color: "#ff8a80", players: [{id:"p1", name:"Alice", before:0, after:0}] },
+      { id: "team-2", name: "Team B", color: "#8c9eff", players: [{id:"p2", name:"Bob", before:0, after:0}] }
+    ];
+  });
+  const [penalties, setPenalties] = useState(() => {
+    const raw = localStorage.getItem("stomp_penalties");
+    return raw ? JSON.parse(raw) : [];
+  });
+  const [history, setHistory] = useState(() => {
+    const raw = localStorage.getItem("stomp_history");
+    return raw ? JSON.parse(raw) : [];
+  });
+
+  useEffect(() => {
+    localStorage.setItem("stomp_teams", JSON.stringify(teams));
+  }, [teams]);
+  useEffect(() => {
+    localStorage.setItem("stomp_penalties", JSON.stringify(penalties));
+  }, [penalties]);
+  useEffect(() => {
+    localStorage.setItem("stomp_history", JSON.stringify(history));
+  }, [history]);
+
+  function saveMatch(match) {
+    setHistory(prev => [{ id: Date.now().toString(), date: new Date().toISOString(), ...match }, ...prev]);
+  }
+
+  return (
+    <div className="app">
+      <header>
+        <h1>Stomp Counter</h1>
+        <nav>
+          {TABS.map(t => (
+            <button
+              key={t}
+              className={t === tab ? "active" : ""}
+              onClick={() => setTab(t)}
+            >{t}</button>
+          ))}
+        </nav>
+      </header>
+
+      <main>
+        {tab === "Manage Teams" && <ManageTeams teams={teams} setTeams={setTeams} />}
+        {tab === "Edit Stats" && <EditStats teams={teams} setTeams={setTeams} penalties={penalties} saveMatch={saveMatch} />}
+        {tab === "Penalties" && <Penalties penalties={penalties} setPenalties={setPenalties} />}
+        {tab === "Overview" && <Overview teams={teams} penalties={penalties} history={history} />}
+        {tab === "History" && <History history={history} />}
+      </main>
+
+      <footer>
+        <small>Stomp Counter clone — saves locally in your browser.</small>
+      </footer>
+    </div>
+  );
+}
+:root { --bg:#0f1724; --card:#0b1220; --accent:#2dd4bf; --muted:#94a3b8; color-scheme: dark; }
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter, system-ui, Arial;background:linear-gradient(180deg,#071129,#0b1220);color:#e6eef6}
+.app{max-width:980px;margin:24px auto;padding:18px}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px}
+h1{margin:0;font-size:20px}
+nav{display:flex;gap:8px}
+nav button{background:transparent;border:1px solid #1f2a3a;padding:8px 12px;color:var(--muted);border-radius:8px;cursor:pointer}
+nav button.active{background:var(--accent);color:#042023;border-color:transparent}
+main{margin-top:18px;background:rgba(255,255,255,0.02);padding:18px;border-radius:12px}
+.card{background:rgba(255,255,255,0.02);padding:12px;border-radius:10px;margin-bottom:12px}
+.team-list{display:flex;flex-direction:column;gap:8px}
+.team-row{display:flex;align-items:center;gap:12px;padding:8px;border-radius:8px;background:rgba(255,255,255,0.01)}
+input, select, textarea{padding:8px;border-radius:6px;border:1px solid #213042;background:transparent;color:inherit}
+button.primary{background:var(--accent);border:none;padding:8px 12px;border-radius:8px;color:#042023;cursor:pointer}
+.small{font-size:13px;color:var(--muted)}
+.player-grid{display:flex;gap:8px;flex-wrap:wrap}
+.player-card{padding:8px;border-radius:8px;border:1px solid #162233;background:rgba(255,255,256,0.01);min-width:180px}
+footer{margin-top:12px;text-align:center;color:var(--muted)}
+import React, { useState } from "react";
+import { v4 as uuid } from "uuid";
+
+export default function ManageTeams({ teams, setTeams }) {
+  const [newName, setNewName] = useState("");
+  function addTeam() {
+    if (!newName.trim()) return;
+    setTeams([...teams, { id: uuid(), name: newName.trim(), color: "#c7f9e7", players: [] }]);
+    setNewName("");
+  }
+  function removeTeam(id) {
+    if (!confirm("Delete this team?")) return;
+    setTeams(teams.filter(t => t.id !== id));
+  }
+  function renameTeam(id, name) {
+    setTeams(teams.map(t => t.id === id ? { ...t, name } : t));
+  }
+  function addPlayer(teamId) {
+    const pname = prompt("Player name");
+    if (!pname) return;
+    setTeams(teams.map(t => t.id === teamId ? { ...t, players: [...t.players, { id: uuid(), name: pname, before:0, after:0 }] } : t));
+  }
+
+  return (
+    <div>
+      <div className="card">
+        <h3>Teams</h3>
+        <div className="team-list">
+          {teams.map(team => (
+            <div className="team-row" key={team.id}>
+              <div style={{width:10,height:30,background:team.color,borderRadius:4}} />
+              <input value={team.name} onChange={e => renameTeam(team.id, e.target.value)} />
+              <button onClick={() => addPlayer(team.id)}>+ Player</button>
+              <button onClick={() => removeTeam(team.id)}>Delete</button>
+            </div>
+          ))}
+        </div>
+
+        <div style={{marginTop:12}}>
+          <input placeholder="New team name" value={newName} onChange={e => setNewName(e.target.value)} />
+          <button className="primary" onClick={addTeam}>Add Team</button>
+        </div>
+      </div>
+
+      <div className="card">
+        <h3>Quick team preview</h3>
+        <div className="player-grid">
+          {teams.flatMap(t => t.players.map(p => (
+            <div className="player-card" key={p.id}>
+              <div className="small">{t.name}</div>
+              <div><strong>{p.name}</strong></div>
+              <div className="small">Before: {p.before} • After: {p.after}</div>
+            </div>
+          )))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+import React from "react";
+
+export default function EditStats({ teams, setTeams, penalties, saveMatch }) {
+  function updatePlayer(teamId, playerId, field, value) {
+    setTeams(teams.map(t => {
+      if (t.id !== teamId) return t;
+      return { ...t, players: t.players.map(p => p.id === playerId ? { ...p, [field]: Number(value) } : p) };
+    }));
+  }
+
+  function addPlayerTo(teamId) {
+    const name = prompt("Player name");
+    if (!name) return;
+    setTeams(teams.map(t => t.id === teamId ? { ...t, players: [...t.players, { id: Date.now().toString(), name, before:0, after:0 }] } : t));
+  }
+
+  function calculateTeamScore(t) {
+    const playersGain = t.players.reduce((s,p)=> s + (Number(p.after) - Number(p.before) || 0), 0);
+    const pen = penalties.filter(p=>p.teamId === t.id).reduce((s,p)=> s + Number(p.points), 0);
+    return playersGain - pen;
+  }
+
+  function save() {
+    const match = {
+      teams: teams.map(t => ({ id: t.id, name: t.name, players: t.players })),
+      penalties,
+      results: teams.map(t => ({ id: t.id, score: calculateTeamScore(t) }))
+    };
+    saveMatch(match);
+    alert("Match saved to history.");
+  }
+
+  return (
+    <div>
+      <div className="card">
+        <h3>Edit Stats</h3>
+        {teams.map(team => (
+          <div key={team.id} style={{marginBottom:12}}>
+            <h4>{team.name} — Score preview: {teams && team.players ? team.players.reduce((s,p)=> s + (Number(p.after)-Number(p.before)||0),0) - (penalties.filter(pp=>pp.teamId===team.id).reduce((s,p)=> s+Number(p.points),0)) : 0}</h4>
+            <div className="player-grid">
+              {team.players.map(p=>(
+                <div className="player-card" key={p.id}>
+                  <div><strong>{p.name}</strong></div>
+                  <div className="small">Before</div>
+                  <input type="number" value={p.before} onChange={e=>updatePlayer(team.id,p.id,"before",e.target.value)} />
+                  <div className="small">After</div>
+                  <input type="number" value={p.after} onChange={e=>updatePlayer(team.id,p.id,"after",e.target.value)} />
+                </div>
+              ))}
+              <div>
+                <button onClick={()=>addPlayerTo(team.id)}>Add Player</button>
+              </div>
+            </div>
+          </div>
+        ))}
+
+        <div style={{marginTop:10}}>
+          <button className="primary" onClick={save}>Save to Counter (save match)</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+import React, { useState } from "react";
+
+export default function Penalties({ penalties, setPenalties }) {
+  const [desc, setDesc] = useState("");
+  const [points, setPoints] = useState(0);
+  const [teamId, setTeamId] = useState("");
+
+  function addPenalty() {
+    if (!desc || !teamId) return alert("Provide team id and description (team id is the team name). Use exact team name.");
+    setPenalties([...penalties, { id: Date.now().toString(), teamId, desc, points: Number(points) }]);
+    setDesc(""); setPoints(0);
+  }
+  function remove(id) {
+    setPenalties(penalties.filter(p=>p.id!==id));
+  }
+
+  return (
+    <div>
+      <div className="card">
+        <h3>Penalties</h3>
+        <div className="small">Note: this simple clone expects you to enter the team name into "Team" when adding a penalty.</div>
+        <div style={{marginTop:8}}>
+          <input placeholder="Team (name exactly)" value={teamId} onChange={e=>setTeamId(e.target.value)} />
+          <input placeholder="Description" value={desc} onChange={e=>setDesc(e.target.value)} />
+          <input type="number" value={points} onChange={e=>setPoints(e.target.value)} />
+          <button onClick={addPenalty}>Add Penalty</button>
+        </div>
+
+        <div style={{marginTop:12}}>
+          {penalties.map(p => (
+            <div key={p.id} className="team-row">
+              <div style={{flex:1}}>
+                <div><strong>{p.teamId}</strong> — {p.desc}</div>
+                <div className="small">Points: {p.points}</div>
+              </div>
+              <button onClick={() => remove(p.id)}>Remove</button>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+import React from "react";
+
+export default function Overview({ teams, penalties, history }) {
+  function teamScore(t) {
+    const playerGain = t.players.reduce((s,p)=> s + (Number(p.after) - Number(p.before) || 0), 0);
+    const penPoints = penalties.filter(p=>p.teamId === t.name).reduce((s,p)=> s + Number(p.points), 0);
+    return playerGain - penPoints;
+  }
+  const results = teams.map(t => ({ id: t.id, name: t.name, score: teamScore(t) }))
+    .sort((a,b)=> b.score - a.score);
+
+  return (
+    <div>
+      <div className="card">
+        <h3>Overview</h3>
+        <div className="small">Team scores (top -> bottom)</div>
+        <ul>
+          {results.map(r => <li key={r.id}><strong>{r.name}</strong>: {r.score}</li>)}
+        </ul>
+      </div>
+
+      <div className="card">
+        <h3>Top performers (by individual gain)</h3>
+        {teams.flatMap(t=>t.players.map(p=>({team:t.name, name:p.name, gain: (Number(p.after)-Number(p.before)) })))
+          .sort((a,b)=> b.gain - a.gain)
+          .slice(0,10)
+          .map((p,idx)=> <div key={idx}>{p.name} ({p.team}) — +{p.gain}</div>)}
+      </div>
+
+      <div className="card">
+        <h3>Saved matches</h3>
+        <div className="small">Most recent first — view History tab for details</div>
+        <ul>
+          {history.slice(0,3).map(h => <li key={h.id}>{new Date(h.date).toLocaleString()} — {h.teams.length} teams</li>)}
+        </ul>
+      </div>
+    </div>
+  );
+}
+import React from "react";
+
+export default function History({ history }) {
+  if (!history.length) return <div className="card"><em>No saved matches yet.</em></div>;
+  return (
+    <div>
+      {history.map(h => (
+        <div className="card" key={h.id}>
+          <div><strong>{new Date(h.date).toLocaleString()}</strong></div>
+          <div className="small">Teams: {h.teams.map(t=>t.name || t.id).join(", ")}</div>
+          <div className="small">Results:</div>
+          <ul>
+            {h.results.map(r => <li key={r.id}>{r.id}: {r.score}</li>)}
+          </ul>
+        </div>
+      ))}
+    </div>
+  );
+}
